@@ -2,201 +2,52 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>URL Shortener</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      max-width: 600px;
-      margin: 60px auto;
-      padding: 0 20px;
-      color: #333;
-      line-height: 1.6;
-    }
-    .hidden { display: none; }
-    h1 { font-size: 1.4rem; margin-bottom: 1rem; }
-    input[type="url"], input[type="text"] {
-      width: 100%;
-      padding: 12px;
-      font-size: 1rem;
-      border: 1px solid #ccc;
-      border-radius: 6px;
-      box-sizing: border-box;
-      margin-bottom: 12px;
-    }
-    button {
-      background-color: #0969da;
-      color: white;
-      border: none;
-      padding: 10px 20px;
-      font-size: 1rem;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-    button:hover { background-color: #0860ca; }
-    .result-box {
-      margin-top: 24px;
-      padding: 16px;
-      background: #f6f8fa;
-      border: 1px solid #d0d7de;
-      border-radius: 6px;
-    }
-    .stats {
-      font-size: 0.85rem;
-      color: #57606a;
-      margin-top: 8px;
-    }
-    .error { color: #cf222e; font-size: 0.9rem; margin-top: 8px; }
-  </style>
+  <title>Redirecting...</title>
 </head>
 <body>
-
-  <!-- リダイレクト中の表示 -->
-  <div id="redirect-view" class="hidden">
-    <p id="status">リダイレクト中...</p>
-  </div>
-
-  <!-- URL生成フォーム（#なしでアクセスした時に表示） -->
-  <div id="generator-view" class="hidden">
-    <h1>サーバーレス URL短縮ツール</h1>
-    <p>長いURLを入力すると、ブラウザ内で圧縮して短縮URLを生成します（サーバーには送信されません）。</p>
-    
-    <input type="url" id="long-url" placeholder="https://www.example.com/very/long/url..." required>
-    <button onclick="generateUrl()">短縮URLを生成</button>
-    <div id="error-msg" class="error"></div>
-
-    <div id="result-area" class="result-box hidden">
-      <label for="short-url" style="font-size: 0.85rem; font-weight: bold;">生成されたURL:</label>
-      <input type="text" id="short-url" readonly onclick="this.select()">
-      <button onclick="copyUrl()">コピー</button>
-      <div id="stats" class="stats"></div>
-    </div>
-  </div>
+  <p id="status">リダイレクト中...</p>
 
   <script>
-    const PREFIX_MAP = {
-      "https://www.": 1,
-      "http://www.":  2,
-      "https://":     3,
-      "http://":      4
-    };
-    const REVERSE_PREFIX_MAP = {
-      1: "https://www.",
-      2: "http://www.",
-      3: "https://",
-      4: "http://"
-    };
+    async function redirect() {
+      // URLの '#' 以降のIDを取得（例: #sale -> "sale"）
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      const statusEl = document.getElementById("status");
 
-    // --- 圧縮・復元ロジック（Python版と完全互換） ---
-    function compressUrl(url) {
-      let prefixCode = 0;
-      let body = url;
-
-      for (const [prefix, code] of Object.entries(PREFIX_MAP)) {
-        if (url.startsWith(prefix)) {
-          prefixCode = code;
-          body = url.slice(prefix.length);
-          break;
-        }
-      }
-
-      // 文字列をUTF-8バイト配列に変換してraw deflate圧縮
-      const rawBytes = new TextEncoder().encode(body);
-      const deflated = pako.deflateRaw(rawBytes, { level: 9 });
-
-      // 先頭にプレフィックスコード(1バイト)を結合
-      const combined = new Uint8Array(1 + deflated.length);
-      combined[0] = prefixCode;
-      combined.set(deflated, 1);
-
-      // URLセーフBase64に変換し、末尾の '=' を削除
-      let binary = "";
-      for (let i = 0; i < combined.length; i++) {
-        binary += String.fromCharCode(combined[i]);
-      }
-      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    }
-
-    function decompressUrl(hash) {
-      let base64 = hash.replace(/-/g, '+').replace(/_/g, '/');
-      while (base64.length % 4 !== 0) {
-        base64 += '=';
-      }
-
-      const binaryStr = atob(base64);
-      const bytes = new Uint8Array(binaryStr.length);
-      for (let i = 0; i < binaryStr.length; i++) {
-        bytes[i] = binaryStr.charCodeAt(i);
-      }
-
-      const prefixCode = bytes[0];
-      const prefix = REVERSE_PREFIX_MAP[prefixCode] || "";
-
-      const decompressedBytes = pako.inflateRaw(bytes.slice(1));
-      const decodedBody = new TextDecoder("utf-8").decode(decompressedBytes);
-
-      return prefix + decodedBody;
-    }
-
-    // --- UI制御 ---
-    function generateUrl() {
-      const input = document.getElementById("long-url").value.trim();
-      const errorEl = document.getElementById("error-msg");
-      const resultArea = document.getElementById("result-area");
-      errorEl.textContent = "";
-
-      if (!/^https?:\/\/.+/i.test(input)) {
-        errorEl.textContent = "http:// または https:// から始まる有効なURLを入力してください。";
-        resultArea.classList.add("hidden");
+      if (!id) {
+        statusEl.textContent = "URLの末尾に #ID を指定してください。";
         return;
       }
 
-      const compressed = compressUrl(input);
-      // 現在のページのURL（#やクエリを除いたベースURL）を取得
-      const baseUrl = window.location.origin + window.location.pathname;
-      const finalUrl = `${baseUrl}#${compressed}`;
-
-      document.getElementById("short-url").value = finalUrl;
-      
-      const diff = input.length - finalUrl.length;
-      const statsText = diff > 0 
-        ? `元のURL: ${input.length}文字 → 短縮後: ${finalUrl.length}文字（${diff}文字削減）`
-        : `元のURL: ${input.length}文字 → 変換後: ${finalUrl.length}文字（元のURLが短いため短縮されませんでした）`;
-      
-      document.getElementById("stats").textContent = statsText;
-      resultArea.classList.remove("hidden");
-    }
-
-    function copyUrl() {
-      const shortUrlInput = document.getElementById("short-url");
-      shortUrlInput.select();
-      navigator.clipboard.writeText(shortUrlInput.value);
-      alert("クリップボードにコピーしました");
-    }
-
-    // --- 初期起動時の振り分け ---
-    window.addEventListener("DOMContentLoaded", () => {
-      const hash = window.location.hash.slice(1);
-      
-      if (hash) {
-        // '#' がある場合はリダイレクト処理を実行
-        document.getElementById("redirect-view").classList.remove("hidden");
-        try {
-          const targetUrl = decompressUrl(hash);
-          if (!/^https?:\/\//i.test(targetUrl)) {
-            throw new Error("不正なURLスキームです");
-          }
-          window.location.replace(targetUrl);
-        } catch (e) {
-          console.error(e);
-          document.getElementById("status").textContent = "URLの復元に失敗しました。リンクが壊れている可能性があります。";
+      try {
+        // キャッシュを無視して最新の urls.json を取得
+        const response = await fetch(`./urls.json?t=${Date.now()}`);
+        if (!response.ok) {
+          throw new Error("辞書ファイルの読み込みに失敗しました");
         }
-      } else {
-        // '#' がない場合は生成フォームを表示
-        document.getElementById("generator-view").classList.remove("hidden");
+
+        const urlMap = await response.json();
+        const targetUrl = urlMap[id];
+
+        if (!targetUrl) {
+          statusEl.textContent = `指定されたID「${id}」は登録されていません。`;
+          return;
+        }
+
+        // セキュリティチェック（http / https のみ許可）
+        if (!/^https?:\/\//i.test(targetUrl)) {
+          throw new Error("不正なURLです");
+        }
+
+        // 元のURLへリダイレクト
+        window.location.replace(targetUrl);
+
+      } catch (e) {
+        console.error(e);
+        statusEl.textContent = "エラーが発生しました: " + e.message;
       }
-    });
+    }
+
+    redirect();
   </script>
 </body>
 </html>
