@@ -8,14 +8,14 @@ GitHub Pages と静的JSONファイル（`urls.json`）のみを使った、サ�
 ベースURLの末尾に `#` と登録したIDを付けてアクセスします。
 
 ```text
-[https://ganochan.github.io/URL_shortening/#](https://ganochan.github.io/URL_shortening/#)<ID>
+[https://ganochan.github.io/URL_shortening/#](https://ganochan.github.io/go/#)<ID>
 
 ```
 
 **使用例：**
 
-* `https://ganochan.github.io/URL_shortening/#1`
-* `https://ganochan.github.io/URL_shortening/#sale`
+* `https://ganochan.github.io/go/#1`
+* `https://ganochan.github.io/go/#sale`
 
 ---
 
